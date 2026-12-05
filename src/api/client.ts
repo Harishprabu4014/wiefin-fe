@@ -1,18 +1,62 @@
 export interface ApiSettings {
-  baseUrl: string; // "" means Vite dev proxy (/taskserv, /atdserv, /usrserv -> https://hrms-dev.vsolv.net/api)
+  baseUrl: string; // "" means Vite dev proxy in dev, or default DO/Dev URL in production
   knoxToken: string;
   username?: string;
 }
 
+export const API_ENV_PRESETS = [
+  {
+    id: 'dev',
+    label: 'DO / Dev',
+    url: 'https://hrms-dev.vsolv.net/api',
+    hint: 'https://hrms-dev.vsolv.net/api/',
+  },
+  {
+    id: 'sit',
+    label: 'SIT',
+    url: 'https://hrms-sit.vsolv.net/api',
+    hint: 'https://hrms-sit.vsolv.net/api/',
+  },
+  {
+    id: 'prod',
+    label: 'Production',
+    url: 'https://hrmsapi.vsolv.co.in',
+    hint: 'https://hrmsapi.vsolv.co.in/',
+  },
+  {
+    id: 'local',
+    label: 'Localhost DO',
+    url: 'http://127.0.0.1:8080',
+    hint: 'http://127.0.0.1:8080',
+  },
+] as const;
+
 const STORAGE_KEY = 'wisefin_report_hub_settings';
 const DEV_PROXY_TARGET = 'https://hrms-dev.vsolv.net/api';
 
+function getProductionFallbackUrl(): string {
+  const envTarget = (import.meta.env.VITE_API_TARGET || '').trim().replace(/\/+$/, '');
+  return envTarget || DEV_PROXY_TARGET;
+}
+
+export function normalizeBaseUrl(rawBaseUrl?: string): string {
+  return (rawBaseUrl || '').trim().replace(/\/+$/, '');
+}
+
+export function resolveDisplayBaseUrl(rawBaseUrl?: string): string {
+  const normalized = normalizeBaseUrl(rawBaseUrl);
+  return normalized || getProductionFallbackUrl();
+}
+
 function resolveEffectiveBaseUrl(rawBaseUrl: string): string {
-  const normalized = (rawBaseUrl || '').trim().replace(/\/+$/, '');
-  if (import.meta.env.DEV && normalized.toLowerCase() === DEV_PROXY_TARGET) {
-    return '';
+  const normalized = normalizeBaseUrl(rawBaseUrl);
+  if (import.meta.env.DEV) {
+    if (!normalized || normalized.toLowerCase() === DEV_PROXY_TARGET) {
+      return '';
+    }
+    return normalized;
   }
-  return normalized;
+  return normalized || getProductionFallbackUrl();
 }
 
 async function safeFetch(url: string, init: RequestInit): Promise<Response> {
@@ -21,7 +65,7 @@ async function safeFetch(url: string, init: RequestInit): Promise<Response> {
   } catch (err: any) {
     const detail = err?.message || 'Network or CORS error';
     throw new Error(
-      `Failed to reach ${url} (${detail}). Restart the Vite dev server and select HRMS Dev Proxy in DO API Settings.`,
+      `Failed to reach ${url} (${detail}). Check the selected Environment URL in DO API Settings.`,
     );
   }
 }
@@ -281,18 +325,25 @@ export async function guestApiRequest<T>(
   } = {},
 ): Promise<T> {
   const method = options.method || (options.body ? 'POST' : 'GET');
-  const url = buildUrl(path, method === 'GET' ? options.params : undefined);
+  const tok = accessToken?.trim();
+  const mergedParams =
+    method === 'GET'
+      ? { ...(options.params || {}), ...(tok ? { access_token: tok } : {}) }
+      : tok
+        ? { access_token: tok }
+        : undefined;
+  const url = buildUrl(path, mergedParams);
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
-  if (accessToken?.trim()) {
-    headers['X-Sheet-Access-Token'] = accessToken.trim();
+  if (tok && url.startsWith('/')) {
+    headers['X-Sheet-Access-Token'] = tok;
   }
 
     const resp = await safeFetch(url, {
       method,
       headers,
-      body: method === 'POST' ? JSON.stringify(options.body || {}) : undefined,
+      body: method === 'POST' ? JSON.stringify({ ...(options.body || {}), ...(tok ? { access_token: tok } : {}) }) : undefined,
     });
 
     const text = await resp.text();
@@ -314,12 +365,11 @@ export async function guestDownloadFileGet(
   params: Record<string, string | number | undefined | null> | undefined,
   fallbackFilename: string,
 ): Promise<void> {
-  const url = buildUrl(path, params);
+  const tok = accessToken.trim();
+  const url = buildUrl(path, { ...(params || {}), ...(tok ? { access_token: tok } : {}) });
     const resp = await safeFetch(url, {
       method: 'GET',
-      headers: {
-        'X-Sheet-Access-Token': accessToken.trim(),
-      },
+      headers: url.startsWith('/') && tok ? { 'X-Sheet-Access-Token': tok } : {},
     });
     if(!resp.ok) {
       const errText = await resp.text();

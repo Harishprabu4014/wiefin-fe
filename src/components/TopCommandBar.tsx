@@ -14,9 +14,12 @@ import {
 } from 'lucide-react';
 import { fetchSearchSuggestions } from '../api/reports';
 import {
+  API_ENV_PRESETS,
   clearAuthToken,
   getApiSettings,
   loginToDoApi,
+  normalizeBaseUrl,
+  resolveDisplayBaseUrl,
   saveApiSettings,
   type ApiSettings,
 } from '../api/client';
@@ -163,6 +166,9 @@ export const TopCommandBar: React.FC<{
     };
 
     const isConnected = Boolean(settings.knoxToken.trim());
+    const activeDisplayUrl = resolveDisplayBaseUrl(settings.baseUrl);
+    const activeEnvLabel =
+      API_ENV_PRESETS.find((p) => p.url === activeDisplayUrl)?.label || activeDisplayUrl;
 
     return (
       <>
@@ -196,9 +202,9 @@ export const TopCommandBar: React.FC<{
                   {isConnected ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
                   {isConnected
                     ? settings.username
-                      ? `DO Connected · ${settings.username}`
-                      : `DO Connected (${settings.baseUrl || 'HRMS Dev Proxy'})`
-                    : 'Not Connected — Sign In'}
+                      ? `DO Connected (${activeEnvLabel}) · ${settings.username}`
+                      : `DO Connected · ${activeEnvLabel}`
+                    : `Not Connected (${activeEnvLabel}) — Sign In`}
                 </button>
 
                 <button
@@ -421,47 +427,34 @@ export const TopCommandBar: React.FC<{
             )}
 
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">DO Backend Target URL</label>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-2">
-                <button
-                  type="button"
-                  onClick={() => setDraftSettings({ ...draftSettings, baseUrl: '' })}
-                  className={`px-3 py-2 rounded-md border font-medium text-left ${draftSettings.baseUrl === ''
-                    ? 'border-navy-800 bg-navy-800/5 text-navy-900'
-                    : 'border-slate-200 text-slate-600'
-                    }`}
-                >
-                  HRMS Dev Proxy (Recommended)
-                  <span className="block text-[10px] text-slate-400">Proxies → https://hrms-dev.vsolv.net/api</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDraftSettings({ ...draftSettings, baseUrl: 'https://hrms-dev.vsolv.net/api' })}
-                  className={`px-3 py-2 rounded-md border font-medium text-left ${draftSettings.baseUrl === 'https://hrms-dev.vsolv.net/api'
-                    ? 'border-navy-800 bg-navy-800/5 text-navy-900'
-                    : 'border-slate-200 text-slate-600'
-                    }`}
-                >
-                  Direct HRMS Dev
-                  <span className="block text-[10px] text-slate-400">https://hrms-dev.vsolv.net/api</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDraftSettings({ ...draftSettings, baseUrl: 'http://127.0.0.1:8080' })}
-                  className={`px-3 py-2 rounded-md border font-medium text-left ${draftSettings.baseUrl === 'http://127.0.0.1:8080'
-                    ? 'border-navy-800 bg-navy-800/5 text-navy-900'
-                    : 'border-slate-200 text-slate-600'
-                    }`}
-                >
-                  Localhost DO
-                  <span className="block text-[10px] text-slate-400">http://127.0.0.1:8080</span>
-                </button>
+              <label className="block font-semibold text-slate-700 mb-1.5">Environment / DO Backend URL</label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
+                {API_ENV_PRESETS.map((preset) => {
+                  const selected =
+                    normalizeBaseUrl(draftSettings.baseUrl) === preset.url ||
+                    (preset.id === 'dev' && normalizeBaseUrl(draftSettings.baseUrl) === '');
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => setDraftSettings({ ...draftSettings, baseUrl: preset.url })}
+                      className={`px-3 py-2 rounded-md border font-medium text-left transition ${
+                        selected
+                          ? 'border-navy-800 bg-navy-800/5 text-navy-900'
+                          : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      {preset.label}
+                      <span className="block text-[10px] font-mono text-slate-400 truncate">{preset.hint}</span>
+                    </button>
+                  );
+                })}
               </div>
               <input
                 type="text"
                 value={draftSettings.baseUrl}
                 onChange={(e) => setDraftSettings({ ...draftSettings, baseUrl: e.target.value })}
-                placeholder="Blank for Vite proxy (/taskserv, /atdserv, /usrserv) or enter custom URL"
+                placeholder="https://hrms-dev.vsolv.net/api/ or custom backend URL"
                 className="w-full px-3 py-2 rounded-md border border-slate-200 font-mono text-xs"
               />
             </div>

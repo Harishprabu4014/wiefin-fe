@@ -21,7 +21,15 @@ import {
   fetchSprintStoryReport,
   fetchTimesheetReport,
 } from './api/reports';
-import { getApiSettings, loginToDoApi, saveApiSettings, type ApiSettings } from './api/client';
+import {
+  API_ENV_PRESETS,
+  getApiSettings,
+  loginToDoApi,
+  normalizeBaseUrl,
+  resolveDisplayBaseUrl,
+  saveApiSettings,
+  type ApiSettings,
+} from './api/client';
 import { EmployeeDisambiguationCard } from './components/EmployeeDisambiguationCard';
 import { ResolvedBanner } from './components/ResolvedBanner';
 import { TimelineDrawer, type TimelineDrawerItem } from './components/TimelineDrawer';
@@ -606,6 +614,35 @@ export default function App() {
               </form>
             ) : (
             <form onSubmit={handleInlineLogin} className="p-6 space-y-4 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1.5">Environment</label>
+                <div className="grid grid-cols-3 gap-2">
+                  {API_ENV_PRESETS.filter((p) => p.id !== 'local').map((preset) => {
+                    const currentUrl = resolveDisplayBaseUrl(settings.baseUrl);
+                    const isSelected = normalizeBaseUrl(currentUrl) === preset.url;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => {
+                          const next = { ...settings, baseUrl: preset.url };
+                          saveApiSettings(next);
+                          setSettings(next);
+                        }}
+                        className={`px-2.5 py-2 rounded-md border text-left transition ${
+                          isSelected
+                            ? 'border-navy-800 bg-navy-800/5 text-navy-900 font-semibold'
+                            : 'border-slate-200 text-slate-600 hover:bg-slate-50 font-medium'
+                        }`}
+                      >
+                        <div className="text-[11px]">{preset.label}</div>
+                        <div className="text-[9px] font-mono text-slate-400 truncate">{preset.url.replace('https://', '')}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {inlineMode === 'login' ? (
                 <>
                   <div>
@@ -651,7 +688,7 @@ export default function App() {
                   onClick={() => setOpenSettingsTrigger((c) => c + 1)}
                   className="text-slate-500 hover:text-navy-800 underline"
                 >
-                  Change Target URL ({settings.baseUrl || 'https://hrms-dev.vsolv.net/api'})
+                  Custom / Localhost URL ({resolveDisplayBaseUrl(settings.baseUrl)})
                 </button>
                 <button
                   type="submit"
