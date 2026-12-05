@@ -1,0 +1,78 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Google-Sheets parity & Tailwind Preflight compatibility for FortuneSheet filter/menu popups */
+.fortune-filter-menu,
+.luckysheet-filter-bycolor-submenu,
+.fortune-context-menu {
+  z-index: 9999 !important;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16) !important;
+  border-radius: 8px !important;
+}
+
+.filter-checkbox {
+  width: 14px !important;
+  height: 14px !important;
+  min-width: 14px;
+  accent-color: #15803d;
+  appearance: auto !important;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+#luckysheet-filter-byvalue-select .select-item {
+  padding: 3px 6px;
+  border-radius: 4px;
+  color: #0f172a;
+  font-size: 12px;
+  gap: 4px;
+}
+
+#luckysheet-filter-byvalue-select .select-item:hover {
+  background-color: #ecfdf5;
+}
+
+/* Confine FortuneSheet cell editor & selection overlays strictly inside the sheet grid */
+.fortune-sheet-area,
+.fortune-cell-area {
+  overflow: hidden !important;
+}
+
+.luckysheet-input-box[style*="z-index: -1"],
+.luckysheet-input-box[style*="z-index:-1"] {
+  pointer-events: none;
+}
+
+.luckysheet-input-box[style*="z-index: 19"],
+.luckysheet-input-box[style*="z-index:19"] {
+  pointer-events: auto;
+}
+
+.luckysheet-cell-input {
+  outline: none !important;
+}
